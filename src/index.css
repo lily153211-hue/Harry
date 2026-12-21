@@ -1,0 +1,280 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Prompt', sans-serif;
+    --font-body: 'IBM Plex Sans Thai', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+
+    /* Default Seasonal Theme: Christmas */
+    --brand-accent: #b91c1c;
+    --brand-accent-hover: #991b1b;
+    --brand-accent-soft: #fef2f2;
+    --brand-accent-border: #fecaca;
+    --brand-secondary: #15803d;
+    --brand-secondary-soft: #f0fdf4;
+    --brand-gold: #b45309;
+    --brand-gold-soft: #fffbeb;
+    --surface-canvas: #f8fafc;
+    --surface-card: #ffffff;
+    --surface-subtle: #f1f5f9;
+    --border-hairline: #e2e8f0;
+  }
+
+  .dark {
+    --brand-accent: #ef4444;
+    --brand-accent-hover: #dc2626;
+    --brand-accent-soft: rgba(185, 28, 28, 0.16);
+    --brand-accent-border: rgba(239, 68, 68, 0.35);
+    --brand-secondary: #22c55e;
+    --brand-secondary-soft: rgba(21, 128, 61, 0.18);
+    --brand-gold: #fbbf24;
+    --brand-gold-soft: rgba(217, 119, 6, 0.16);
+    --surface-canvas: #0b1120;
+    --surface-card: #111827;
+    --surface-subtle: #1e293b;
+    --border-hairline: #1e293b;
+  }
+
+  /* Summer Festival Theme */
+  :root[data-season="summer"] {
+    --brand-accent: #0284c7;
+    --brand-accent-hover: #0369a1;
+    --brand-accent-soft: #f0f9ff;
+    --brand-accent-border: #bae6fd;
+    --brand-secondary: #ea580c;
+    --brand-secondary-soft: #fff7ed;
+    --brand-gold: #ca8a04;
+    --brand-gold-soft: #fefce8;
+  }
+
+  .dark[data-season="summer"] {
+    --brand-accent: #38bdf8;
+    --brand-accent-hover: #0ea5e9;
+    --brand-accent-soft: rgba(2, 132, 199, 0.18);
+    --brand-accent-border: rgba(56, 189, 248, 0.35);
+    --brand-secondary: #fb923c;
+    --brand-secondary-soft: rgba(234, 88, 12, 0.18);
+    --brand-gold: #facc15;
+    --brand-gold-soft: rgba(234, 179, 8, 0.16);
+  }
+
+  html {
+    font-family: var(--font-body);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Theme utility classes */
+.bg-accent {
+  background-color: var(--brand-accent);
+}
+.hover\:bg-accent-hover:hover {
+  background-color: var(--brand-accent-hover);
+}
+.text-accent {
+  color: var(--brand-accent);
+}
+.bg-accent-soft {
+  background-color: var(--brand-accent-soft);
+}
+.border-accent {
+  border-color: var(--brand-accent);
+}
+.border-accent-soft {
+  border-color: var(--brand-accent-border);
+}
+.text-season-secondary {
+  color: var(--brand-secondary);
+}
+.bg-season-secondary-soft {
+  background-color: var(--brand-secondary-soft);
+}
+.text-season-gold {
+  color: var(--brand-gold);
+}
+.bg-season-gold-soft {
+  background-color: var(--brand-gold-soft);
+}
+
+/* Refined interactive card hover */
+.card-interactive {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.card-interactive:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+/* Seasonal ambient backdrop gradient for hero/section accents */
+.season-gradient-bar {
+  background: linear-gradient(90deg, var(--brand-accent), var(--brand-gold), var(--brand-secondary));
+}
+
+/* Compositor-only animations */
+@keyframes snowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--flake-opacity, 0.8);
+  }
+  88% {
+    opacity: var(--flake-opacity, 0.7);
+  }
+  100% {
+    transform: translate3d(var(--drift, 40px), 108vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes wave-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-32px, 5px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sun-shimmer {
+  0%, 100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(1.08) rotate(8deg);
+    opacity: 0.65;
+  }
+}
+
+@keyframes ray-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fairy-twinkle {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+.animate-snowfall {
+  animation: snowfall var(--duration, 12s) linear var(--delay, 0s) infinite;
+}
+
+.animate-wave-drift {
+  animation: wave-drift 8.5s ease-in-out infinite;
+}
+
+.animate-wave-drift-slow {
+  animation: wave-drift 13.5s ease-in-out reverse infinite;
+}
+
+.animate-sun-shimmer {
+  animation: sun-shimmer 7s ease-in-out infinite;
+}
+
+.animate-ray-spin {
+  animation: ray-spin 60s linear infinite;
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fairy-twinkle {
+  animation: fairy-twinkle var(--duration, 2.8s) ease-in-out var(--delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-snowfall,
+  .animate-wave-drift,
+  .animate-wave-drift-slow,
+  .animate-sun-shimmer,
+  .animate-ray-spin,
+  .animate-fade-in-up,
+  .animate-fairy-twinkle {
+    animation: none !important;
+  }
+}
+
+/* Scrollbar refinement */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* Clean print layout for Admin reports & Ticket repair slips */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-reset {
+    position: static !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+}

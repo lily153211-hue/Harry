@@ -1,0 +1,6 @@
+{
+  "name": "FixFlow — ระบบแจ้งซ่อมออนไลน์",
+  "description": "ระบบแจ้งซ่อมออนไลน์ครบวงจร รองรับการติดตามสถานะ การจัดการงานซ่อม รายงานสถิติ ธีมเทศกาล Christmas และ Summer Festival พร้อม Dark/Light Mode",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

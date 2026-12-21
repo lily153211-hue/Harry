@@ -1,0 +1,437 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Identity & Validation Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrapAdminEmail() {
+      return isVerified() && request.auth.token.email == 'lily451223@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        isBootstrapAdminEmail() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() <= 120 && val.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function isValidCategory(val) {
+      return val in ['computer', 'network', 'printer', 'electrical', 'air_conditioning', 'furniture', 'other'];
+    }
+
+    function isValidStatus(val) {
+      return val in ['pending', 'accepted', 'in_progress', 'waiting_parts', 'completed', 'cancelled'];
+    }
+
+    function isValidUrgency(val) {
+      return val in ['low', 'medium', 'high', 'critical'];
+    }
+
+    function isValidSeason(val) {
+      return val in ['christmas', 'summer'];
+    }
+
+    // Entity Validation Blueprints (strict key allowlists, types, sizes, regex)
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'username', 'email', 'phone', 'department', 'role', 'status', 'registeredAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'username', 'email', 'phone', 'department', 'role', 'status', 'registeredAt', 'updatedAt', 'lastLoginAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.fullName, 1, 120)
+        && isValidString(data.username, 3, 40)
+        && data.username.matches('^[a-zA-Z0-9_.-]+$')
+        && isValidEmail(data.email)
+        && isValidString(data.phone, 0, 24)
+        && isValidString(data.department, 1, 100)
+        && data.role in ['user', 'admin']
+        && data.status in ['active', 'suspended']
+        && data.registeredAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data, uid) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidRepair(data) {
+      return data.keys().hasAll([
+          'ticketCode', 'reporterId', 'reporterName', 'department', 'phone',
+          'category', 'equipmentName', 'location', 'description', 'urgency',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketCode', 'reporterId', 'reporterName', 'department', 'phone',
+          'category', 'equipmentName', 'assetNumber', 'location', 'description',
+          'urgency', 'status', 'technicianId', 'technicianName', 'repairResult',
+          'createdAt', 'updatedAt', 'completedAt'
+        ])
+        && isValidString(data.ticketCode, 4, 32)
+        && data.ticketCode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.reporterId)
+        && isValidString(data.reporterName, 1, 120)
+        && isValidString(data.department, 1, 100)
+        && isValidString(data.phone, 8, 24)
+        && isValidCategory(data.category)
+        && isValidString(data.equipmentName, 1, 140)
+        && (!('assetNumber' in data) || isValidString(data.assetNumber, 0, 60))
+        && isValidString(data.location, 1, 160)
+        && isValidString(data.description, 1, 1000)
+        && isValidUrgency(data.urgency)
+        && isValidStatus(data.status)
+        && (!('technicianId' in data) || isValidId(data.technicianId))
+        && (!('technicianName' in data) || isValidString(data.technicianName, 0, 120))
+        && (!('repairResult' in data) || isValidString(data.repairResult, 0, 800))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.keys().hasAll(['actorId', 'actorName', 'actorRole', 'status', 'note', 'timestamp'])
+        && data.keys().hasOnly(['actorId', 'actorName', 'actorRole', 'status', 'note', 'timestamp'])
+        && isValidId(data.actorId)
+        && isValidString(data.actorName, 1, 120)
+        && data.actorRole in ['user', 'admin']
+        && isValidStatus(data.status)
+        && isValidString(data.note, 1, 500)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidPublicStatus(data, ticketCode) {
+      return data.keys().hasAll(['ticketCode', 'ownerId', 'category', 'equipmentName', 'department', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['ticketCode', 'ownerId', 'category', 'equipmentName', 'department', 'status', 'technicianName', 'updatedAt'])
+        && data.ticketCode == ticketCode
+        && data.ticketCode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.ownerId)
+        && isValidCategory(data.category)
+        && isValidString(data.equipmentName, 1, 140)
+        && isValidString(data.department, 1, 100)
+        && isValidStatus(data.status)
+        && (!('technicianName' in data) || isValidString(data.technicianName, 0, 120))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTechnician(data) {
+      return data.keys().hasAll(['fullName', 'specialty', 'phone', 'email', 'status', 'joinedAt'])
+        && data.keys().hasOnly(['fullName', 'specialty', 'phone', 'email', 'status', 'joinedAt'])
+        && isValidString(data.fullName, 1, 120)
+        && isValidCategory(data.specialty)
+        && isValidString(data.phone, 8, 24)
+        && isValidEmail(data.email)
+        && data.status in ['available', 'busy', 'off_duty']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['recipientId', 'title', 'message', 'type', 'isRead', 'createdAt'])
+        && data.keys().hasOnly(['recipientId', 'title', 'message', 'type', 'relatedTicketId', 'isRead', 'createdAt'])
+        && isValidString(data.recipientId, 1, 128)
+        && isValidString(data.title, 1, 140)
+        && isValidString(data.message, 1, 500)
+        && data.type in ['new_ticket', 'accepted', 'in_progress', 'completed', 'admin_message', 'status_update']
+        && (!('relatedTicketId' in data) || isValidId(data.relatedTicketId))
+        && data.isRead is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['title', 'content', 'category', 'publishedAt'])
+        && data.keys().hasOnly(['title', 'content', 'category', 'pinned', 'publishedAt'])
+        && isValidString(data.title, 1, 160)
+        && isValidString(data.content, 1, 800)
+        && isValidString(data.category, 1, 60)
+        && (!('pinned' in data) || data.pinned is bool)
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['siteName', 'welcomeMessage', 'defaultSeason', 'contactEmail', 'contactPhone', 'officeAddress', 'workingHours', 'updatedAt'])
+        && data.keys().hasOnly(['siteName', 'welcomeMessage', 'defaultSeason', 'contactEmail', 'contactPhone', 'officeAddress', 'workingHours', 'updatedAt'])
+        && isValidString(data.siteName, 1, 80)
+        && isValidString(data.welcomeMessage, 1, 240)
+        && isValidSeason(data.defaultSeason)
+        && isValidEmail(data.contactEmail)
+        && isValidString(data.contactPhone, 0, 30)
+        && isValidString(data.officeAddress, 0, 200)
+        && isValidString(data.workingHours, 0, 160)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'email', 'topic', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'email', 'phone', 'topic', 'message', 'status', 'adminReply', 'createdAt', 'updatedAt'])
+        && isValidId(data.senderId)
+        && isValidString(data.senderName, 1, 120)
+        && isValidEmail(data.email)
+        && (!('phone' in data) || isValidString(data.phone, 0, 24))
+        && isValidString(data.topic, 1, 140)
+        && isValidString(data.message, 1, 1000)
+        && data.status in ['open', 'replied']
+        && (!('adminReply' in data) || isValidString(data.adminReply, 0, 800))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorId', 'actorName', 'actorRole', 'action', 'target', 'details', 'timestamp'])
+        && data.keys().hasOnly(['actorId', 'actorName', 'actorRole', 'action', 'target', 'details', 'timestamp'])
+        && isValidId(data.actorId)
+        && isValidString(data.actorName, 1, 120)
+        && data.actorRole in ['user', 'admin']
+        && isValidString(data.action, 1, 100)
+        && isValidString(data.target, 1, 120)
+        && isValidString(data.details, 0, 500)
+        && data.timestamp is timestamp;
+    }
+
+    // Startup connectivity check document
+    match /test/connection {
+      allow get: if true;
+      allow write: if false;
+    }
+
+    // Trusted Admin Markers
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isValidAdminMarker(incoming(), uid)
+        && incoming().grantedAt == request.time
+        && (isAdmin() || (isOwner(uid) && isBootstrapAdminEmail()));
+      allow update: if false;
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // User Profiles (Strict PII Isolation & Anti-Privilege-Escalation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().registeredAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status == 'active'
+        && (incoming().role == 'user' || isBootstrapAdminEmail());
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().registeredAt == existing().registeredAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phone', 'department', 'role', 'status', 'updatedAt', 'lastLoginAt'])) ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phone', 'department', 'updatedAt', 'lastLoginAt']))
+        );
+      allow delete: if false;
+    }
+
+    // Repair Tickets (Strict Reporter/Admin isolation & Terminal State Locking)
+    match /repairs/{repairId} {
+      allow get: if isValidId(repairId) && (isAdmin() || (isVerified() && existing().reporterId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().reporterId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(repairId)
+        && isValidRepair(incoming())
+        && incoming().reporterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(repairId)
+        && isValidRepair(incoming())
+        && incoming().reporterId == existing().reporterId
+        && incoming().ticketCode == existing().ticketCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'technicianId', 'technicianName', 'repairResult', 'updatedAt', 'completedAt'])) ||
+          (existing().reporterId == request.auth.uid
+            && existing().status in ['pending', 'accepted']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(repairId) && isAdmin();
+
+      // Master Gate Subcollection: History Audit Trail
+      match /history/{entryId} {
+        function parentRepair() {
+          return get(/databases/$(database)/documents/repairs/$(repairId));
+        }
+
+        allow get: if isValidId(repairId) && isValidId(entryId)
+          && (isAdmin() || (isVerified() && parentRepair().data.reporterId == request.auth.uid));
+        allow list: if isValidId(repairId)
+          && (isAdmin() || (isVerified() && parentRepair().data.reporterId == request.auth.uid));
+        allow create: if isVerified()
+          && isValidId(repairId)
+          && isValidId(entryId)
+          && isValidHistoryEntry(incoming())
+          && incoming().actorId == request.auth.uid
+          && incoming().timestamp == request.time
+          && (
+            (isAdmin() && incoming().actorRole == 'admin') ||
+            (parentRepair().data.reporterId == request.auth.uid && incoming().actorRole == 'user')
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    // Sanitized non-PII public lookup mirror for homepage ticket tracking
+    match /public_repair_status/{ticketCode} {
+      allow get: if isValidId(ticketCode);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(ticketCode)
+        && isValidPublicStatus(incoming(), ticketCode)
+        && incoming().updatedAt == request.time
+        && (incoming().ownerId == request.auth.uid || isAdmin());
+      allow update: if isVerified()
+        && isValidId(ticketCode)
+        && isValidPublicStatus(incoming(), ticketCode)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isValidId(ticketCode) && isAdmin();
+    }
+
+    // Technician Directory (Admin Only — contains phone/email PII)
+    match /technicians/{techId} {
+      allow get: if isValidId(techId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(techId) && isValidTechnician(incoming()) && incoming().joinedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(techId)
+        && isValidTechnician(incoming())
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'specialty', 'phone', 'email', 'status']);
+      allow delete: if isValidId(techId) && isAdmin();
+    }
+
+    // Notifications
+    match /notifications/{notiId} {
+      allow get: if isValidId(notiId) && (isAdmin() || (isVerified() && existing().recipientId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().recipientId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(notiId)
+        && isValidNotification(incoming())
+        && incoming().isRead == false
+        && incoming().createdAt == request.time
+        && (isAdmin() || incoming().recipientId == 'ALL_ADMINS');
+      allow update: if isVerified()
+        && isValidId(notiId)
+        && isValidNotification(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+        && (isAdmin() || existing().recipientId == request.auth.uid);
+      allow delete: if isValidId(notiId) && isAdmin();
+    }
+
+    // Public Announcements
+    match /announcements/{annId} {
+      allow get: if isValidId(annId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(annId) && isValidAnnouncement(incoming()) && incoming().publishedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(annId)
+        && isValidAnnouncement(incoming())
+        && incoming().publishedAt == existing().publishedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'pinned']);
+      allow delete: if isValidId(annId) && isAdmin();
+    }
+
+    // Public Site Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'site';
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'site'
+        && isValidSiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Contact Form Messages (Sender or Admin PII access)
+    match /contact_messages/{msgId} {
+      allow get: if isValidId(msgId) && (isAdmin() || (isVerified() && existing().senderId == request.auth.uid));
+      allow list: if isAdmin() || (isVerified() && existing().senderId == request.auth.uid);
+      allow create: if isVerified()
+        && isValidId(msgId)
+        && isValidContactMessage(incoming())
+        && incoming().senderId == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(msgId)
+        && isValidContactMessage(incoming())
+        && incoming().senderId == existing().senderId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminReply', 'updatedAt']);
+      allow delete: if isValidId(msgId) && isAdmin();
+    }
+
+    // Immutable Append-Only Activity Logs
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().timestamp == request.time
+        && (incoming().actorRole == 'user' || isAdmin());
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,259 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile stored in Firestore (PII isolated to owner or admin)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "username": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-zA-Z0-9_.-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "username", "email", "phone", "department", "role", "status", "registeredAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted administrator membership marker document",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "RepairTicket": {
+      "title": "RepairTicket",
+      "description": "Online repair request ticket (no base64 blobs stored inside document)",
+      "type": "object",
+      "properties": {
+        "ticketCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "category": {
+          "type": "string",
+          "enum": ["computer", "network", "printer", "electrical", "air_conditioning", "furniture", "other"]
+        },
+        "equipmentName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "assetNumber": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "urgency": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "in_progress", "waiting_parts", "completed", "cancelled"]
+        },
+        "technicianId": { "type": "string", "maxLength": 128 },
+        "technicianName": { "type": "string", "maxLength": 120 },
+        "repairResult": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ticketCode",
+        "reporterId",
+        "reporterName",
+        "department",
+        "phone",
+        "category",
+        "equipmentName",
+        "location",
+        "description",
+        "urgency",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RepairHistoryEntry": {
+      "title": "RepairHistoryEntry",
+      "description": "Immutable timeline audit entry under a repair ticket",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["user", "admin"] },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "in_progress", "waiting_parts", "completed", "cancelled"]
+        },
+        "note": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "actorRole", "status", "note", "timestamp"]
+    },
+    "PublicRepairStatus": {
+      "title": "PublicRepairStatus",
+      "description": "Sanitized non-PII public lookup summary for homepage ticket tracking",
+      "type": "object",
+      "properties": {
+        "ticketCode": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": ["computer", "network", "printer", "electrical", "air_conditioning", "furniture", "other"]
+        },
+        "equipmentName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "in_progress", "waiting_parts", "completed", "cancelled"]
+        },
+        "technicianName": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ticketCode", "ownerId", "category", "equipmentName", "department", "status", "updatedAt"]
+    },
+    "Technician": {
+      "title": "Technician",
+      "description": "Facility and IT technician directory managed by admins",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "specialty": {
+          "type": "string",
+          "enum": ["computer", "network", "printer", "electrical", "air_conditioning", "furniture", "other"]
+        },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 24 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["available", "busy", "off_duty"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "specialty", "phone", "email", "status", "joinedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification addressed to a user UID or ALL_ADMINS",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "type": {
+          "type": "string",
+          "enum": ["new_ticket", "accepted", "in_progress", "completed", "admin_message", "status_update"]
+        },
+        "relatedTicketId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Public homepage news and seasonal announcement",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "pinned": { "type": "boolean" },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "content", "category", "publishedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Public website branding, seasonal default theme, and contact details",
+      "type": "object",
+      "properties": {
+        "siteName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "welcomeMessage": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "defaultSeason": { "type": "string", "enum": ["christmas", "summer"] },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 30 },
+        "officeAddress": { "type": "string", "maxLength": 200 },
+        "workingHours": { "type": "string", "maxLength": 160 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteName", "welcomeMessage", "defaultSeason", "contactEmail", "contactPhone", "officeAddress", "workingHours", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Support message submitted from the Contact & Help page",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "replied"] },
+        "adminReply": { "type": "string", "maxLength": 800 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "email", "topic", "message", "status", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable append-only system audit trail entry",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["user", "admin"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "target": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 500 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "actorName", "actorRole", "action", "target", "details", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles (owner or admin read only)"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted administrator membership markers"
+    },
+    "/repairs/{repairId}": {
+      "schema": { "$ref": "#/entities/RepairTicket" },
+      "description": "Repair request tickets (reporter or admin access)"
+    },
+    "/repairs/{repairId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/RepairHistoryEntry" },
+      "description": "Repair ticket timeline audit history"
+    },
+    "/public_repair_status/{ticketCode}": {
+      "schema": { "$ref": "#/entities/PublicRepairStatus" },
+      "description": "Sanitized non-PII summary for public ticket lookup"
+    },
+    "/technicians/{techId}": {
+      "schema": { "$ref": "#/entities/Technician" },
+      "description": "Technician directory (admin only)"
+    },
+    "/notifications/{notiId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user and admin notifications"
+    },
+    "/announcements/{annId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Public homepage announcements"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Public site configuration and default seasonal theme"
+    },
+    "/contact_messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form messages (sender or admin access)"
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only system activity audit logs"
+    }
+  }
+}
